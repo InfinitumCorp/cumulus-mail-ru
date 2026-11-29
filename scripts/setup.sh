@@ -181,7 +181,7 @@ fi
 echo "$MAIL_DOMAIN  cumulus:" | sudo tee /etc/postfix/transport >/dev/null
 sudo postmap /etc/postfix/transport
 # Strip any Authentication-Results a sender wrote with our id (the milters' own headers are not affected).
-echo "/^Authentication-Results:\\s*${MX_HOST//./\\.}\\b/  IGNORE" | sudo tee /etc/postfix/header_checks >/dev/null
+printf '/^Authentication-Results:\\s*%s\\b/  IGNORE\n' "${MX_HOST//./\\.}" | sudo tee /etc/postfix/header_checks >/dev/null
 if ! sudo grep -q '^cumulus ' /etc/postfix/master.cf; then
   sudo tee -a /etc/postfix/master.cf >/dev/null <<EOF
 cumulus unix - n n - - pipe flags=Rq user=cumulus-mail
@@ -199,6 +199,7 @@ MYIP=${SERVER_IP:-$(curl -fsS -m 5 -H 'Metadata-Flavor: Google' \
   http://169.254.169.254/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip || true)}
 write_http() {
   local rest='return 503 "HTTPS is not set up yet\n";'
+  # shellcheck disable=SC2016  # nginx variables, not shell ones
   sudo test -f "$CERT" && rest='return 301 https://$host$request_uri;'
   sudo tee /etc/nginx/sites-available/default >/dev/null <<EOF
 server {
