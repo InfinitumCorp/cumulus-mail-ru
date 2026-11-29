@@ -1,7 +1,7 @@
 #!/bin/bash
+# shellcheck disable=SC2015  # ok/no only print, so "A && ok || no" is fine here
 # Live checks from outside: web app over HTTPS, HTTP -> HTTPS, headers, wallet and billing off, MX record.
 set -uo pipefail
-# shellcheck disable=SC2015  # ok/no only print, so "A && ok || no" is fine here
 cd "$(dirname "$0")/.." || exit 1
 # shellcheck disable=SC1091
 . ./site.env
