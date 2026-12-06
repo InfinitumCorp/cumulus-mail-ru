@@ -26,7 +26,10 @@ NEW=$(base64 -w0 "$T/payload.tgz")
 START='# INF512_PAYLOAD_START'
 END='# INF512_PAYLOAD_END'
 f=scripts/setup.sh
-grep -q "^$START$" "$f" && grep -q "^$END$" "$f" || { echo "markers missing in $f" >&2; exit 1; }
+if ! grep -q "^$START\$" "$f" || ! grep -q "^$END\$" "$f"; then
+  echo "markers missing in $f" >&2
+  exit 1
+fi
 
 OLD=$(sed -n "/^$START\$/,/^$END\$/p" "$f")
 GEN="$START

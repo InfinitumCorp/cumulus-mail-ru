@@ -1,4 +1,5 @@
 #!/bin/bash
+# shellcheck disable=SC2034  # INF512_TGZ_B64 is consumed by this same script via sed, not as a var
 # Cumulus://Mail in Russia on Yandex Cloud (cumulus-mail-russia, Ubuntu 24.04). Russian accounts'
 # mailboxes, Drive files and keys live only on this server, under /var/lib/cumulus-mail.
 # Runs apps/cumulus-mail from InfinitumCorp/infinitum-nexus in Node mode:
