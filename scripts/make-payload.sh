@@ -13,14 +13,18 @@ cd "$(dirname "$0")/.." || exit 1
 
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-tar -czf "$T/payload.tgz" \
+# Deterministic tar+gzip: fixed sort/mtime/owner and gzip -n (no timestamp in
+# the gzip header) so the base64 is byte-identical whichever machine regenerates
+# it (CI guards this with --check).
+tar --sort=name --mtime='2026-01-01 00:00:00 UTC' --owner=0 --group=0 --numeric-owner \
+  -cf - \
   third_party/inf512-v1/package.json \
   third_party/inf512-v1/src/format.js \
   third_party/inf512-v1/src/format.ts \
   third_party/inf512-v1/src/index.ts \
   third_party/inf512-v1/src/node.js \
   third_party/inf512-v1/src/node.ts \
-  scripts/inf512-backup.mjs
+  scripts/inf512-backup.mjs | gzip -n > "$T/payload.tgz"
 NEW=$(base64 -w0 "$T/payload.tgz")
 
 START='# INF512_PAYLOAD_START'
