@@ -20,4 +20,11 @@ issuer=$(curl -s -m 20 "https://$HOST/api/auth/issuer")
 grep -q "${CID_ISSUER#https://}" <<<"$issuer" && ok "issuer $CID_ISSUER" || no "issuer: $issuer"
 mx=$(dig +short MX "$MAIL_DOMAIN" 2>/dev/null)
 grep -q "$MX_HOST" <<<"$mx" && ok "MX $MAIL_DOMAIN -> $MX_HOST" || no "MX for $MAIL_DOMAIN: ${mx:-none}"
+# inf512-v1: the newest nightly backup must be an INF5 envelope, not a plain tarball.
+if latest=$(curl -fsS -m 20 "https://$HOST/api/backup-latest" 2>/dev/null) && grep -q '"exists":true' <<<"$latest"; then
+  grep -q '"inf512":true' <<<"$latest" && ok "nightly backup sealed (inf512-v1)" \
+    || no "nightly backup is not INF5-sealed: $latest"
+else
+  echo "warn cannot verify backup sealing from here (no /api/backup-latest or app older than it)"
+fi
 exit $fail

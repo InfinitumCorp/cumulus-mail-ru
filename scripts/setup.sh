@@ -60,6 +60,42 @@ fi
 sudo chown root:cumulus-mail /etc/cumulus-mail/inbound.token
 sudo chmod 640 /etc/cumulus-mail/inbound.token
 
+# ---- inf512-v1 at-rest encryption -------------------------------------------
+# Master key for envelope-encrypting backups (inf512-v1: AES-256-GCM under a
+# 512-bit master key). Made here once (64 random bytes, hex); INF512_MASTER_KEY
+# from the deploy environment overrides it if set. The file is root-only:
+# root reads it when sealing backups, nothing else ever sees it.
+INF512_DIR=/opt/cumulus-mail/inf512
+sudo install -d -m 0700 "$INF512_DIR"
+if [ -n "${INF512_MASTER_KEY:-}" ]; then
+  printf '%s\n' "$INF512_MASTER_KEY" | sudo tee /etc/cumulus-mail/inf512.master >/dev/null
+elif ! sudo test -f /etc/cumulus-mail/inf512.master; then
+  openssl rand -hex 64 | sudo tee /etc/cumulus-mail/inf512.master >/dev/null
+fi
+sudo chown root:root /etc/cumulus-mail/inf512.master
+sudo chmod 600 /etc/cumulus-mail/inf512.master
+# Runtime sources + helper arrive embedded in this script (regenerate with
+# scripts/make-payload.sh; CI checks they are in sync).
+sudo rm -rf "$INF512_DIR.tmp"; sudo mkdir -p "$INF512_DIR.tmp"
+sed -n '/^# INF512_PAYLOAD_START$/,/^# INF512_PAYLOAD_END$/p' "$0" \
+  | sed '1d;$d; s/^INF512_TGZ_B64=//' | tr -d '\n' > "$TMP/inf512.b64"
+[ -s "$TMP/inf512.b64" ] || { echo "[$NAME] INF512 payload missing from setup.sh" >&2; exit 1; }
+base64 -d "$TMP/inf512.b64" | sudo tar -xz -C "$INF512_DIR.tmp" --no-same-owner
+sudo chown -R root:root "$INF512_DIR.tmp"; sudo chmod -R go-w,go+rX "$INF512_DIR.tmp"
+if sudo test -e "$INF512_DIR.new"; then sudo rm -rf "$INF512_DIR.new"; fi
+sudo mv "$INF512_DIR.tmp" "$INF512_DIR.new"
+if sudo test -d "$INF512_DIR"; then
+  if sudo test -d "$INF512_DIR.old"; then sudo rm -rf "$INF512_DIR.old"; fi
+  sudo mv "$INF512_DIR" "$INF512_DIR.old"
+fi
+sudo mv "$INF512_DIR.new" "$INF512_DIR"
+if sudo test -d "$INF512_DIR.old"; then sudo rm -rf "$INF512_DIR.old"; fi
+log "inf512 payload installed to $INF512_DIR"
+
+# INF512_PAYLOAD_START
+INF512_TGZ_B64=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
+# INF512_PAYLOAD_END
+
 # Settings (no secrets). The relay password, if any, is in /etc/cumulus-mail/smtp.password (root-only),
 # put there by hand over SSH; it is loaded into the service at start and never written to this file.
 sudo tee /etc/cumulus-mail/env >/dev/null <<EOF
@@ -112,14 +148,17 @@ PrivateTmp=true
 WantedBy=multi-user.target
 EOF
 
-# Nightly copy of the data directory (the 00:00 UTC disk snapshot then carries it). 7 kept, root-only.
+# Nightly ENCRYPTED copy of the data directory (the 00:00 UTC disk snapshot then
+# carries it). 7 kept, root-only. Sealed with inf512-v1 (AES-256-GCM) under the
+# master key; if the key file is missing the run falls back to an unencrypted
+# tarball and says so once — the key is always provisioned by this script.
 sudo tee /etc/systemd/system/cumulus-mail-backup.service >/dev/null <<'EOF'
 [Unit]
-Description=Cumulus://Mail (Russia) data copy
+Description=Cumulus://Mail (Russia) encrypted data copy (inf512-v1)
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'tar -czf /var/backups/cumulus-mail/data-$(date -u +%%Y%%m%%d).tgz -C /var/lib cumulus-mail && chmod 600 /var/backups/cumulus-mail/data-*.tgz && find /var/backups/cumulus-mail -name "data-*.tgz" -mtime +7 -delete'
+ExecStart=/bin/sh -c 'D=/var/backups/cumulus-mail; F=$D/data-$(date -u +%%Y%%m%%d); T=$(mktemp -d); tar -czf $T/plain.tgz -C /var/lib cumulus-mail && { if [ -f /etc/cumulus-mail/inf512.master ]; then node /opt/cumulus-mail/inf512/scripts/inf512-backup.mjs seal $T/plain.tgz $F.tgz.inf5 /etc/cumulus-mail/inf512.master && chmod 600 $F.tgz.inf5; else echo "[cumulus-mail-backup] WARNING: no inf512.master key file; writing an UNENCRYPTED backup"; mv $T/plain.tgz $F.tgz && chmod 600 $F.tgz; fi; } && rm -rf $T && find $D -name "data-*" -mtime +7 -delete'
 EOF
 sudo tee /etc/systemd/system/cumulus-mail-backup.timer >/dev/null <<'EOF'
 [Unit]
