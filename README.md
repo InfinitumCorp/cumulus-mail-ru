@@ -16,7 +16,7 @@ copy: server setup, Postfix, TLS, backups and checks. The app is `apps/cumulus-m
 | Mail in | Postfix on 25 → OpenDKIM + OpenDMARC → `postfix-deliver.ts` → Mail on `127.0.0.1:3011` |
 | Mail out | Mail → SMTP relay on 587 (`SMTP_HOST`; Yandex Cloud blocks port 25 out) |
 | Off | Billing (`MAIL_BILLING=off`), FIRM Wallet (`MAIL_WALLET=off`), AI, social sign-in |
-| Data | `/var/lib/cumulus-mail`, copied nightly to `/var/backups/cumulus-mail` (7 kept), plus the daily disk snapshots |
+| Data | `/var/lib/cumulus-mail`, sealed nightly with inf512-v1 (AES-256-GCM) into `/var/backups/cumulus-mail/data-*.tgz.inf5` (7 kept), plus the daily disk snapshots |
 
 ## Deploy or upgrade
 
@@ -41,6 +41,13 @@ it serves HTTP 503 (never mail in the clear); the next run gets the certificate 
    password in `/etc/cumulus-mail/smtp.password` on the server (root-only, by hand over SSH).
 4. `bash scripts/deploy.sh`, twice (HTTP, then HTTPS after DNS).
 5. Send a test message from outside and check it shows as verified; reply to check the relay.
+
+## Backups and their key
+
+Nightly copies are envelope-encrypted (inf512-v1, AES-256-GCM; see `SECURITY-ENCRYPTION.md`). The
+master key lives in `/etc/cumulus-mail/inf512.master` on the server, created on first deploy —
+keep an off-box copy: without it the `.tgz.inf5` backups cannot be opened. To restore one:
+`node /opt/cumulus-mail/inf512/scripts/inf512-backup.mjs open data-YYYYMMDD.tgz.inf5 out.tgz /etc/cumulus-mail/inf512.master`.
 
 ## Open questions
 
