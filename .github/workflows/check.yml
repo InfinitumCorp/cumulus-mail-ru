@@ -39,10 +39,14 @@ jobs:
         with:
           node-version: 24
       - name: vendored inf512-v1 sources typecheck (strict)
+        # deps go in a scratch dir so the vendored package.json stays untouched
         run: |
-          cd third_party/inf512-v1
-          npm i --no-audit --no-fund --silent typescript@5.9.3 @types/node@24.10.1 @types/web@0.0.200
-          npx tsc -p .
+          D=$(mktemp -d)
+          echo '{"name":"tc","private":true,"type":"module"}' > "$D/package.json"
+          npm i --prefix "$D" --no-audit --no-fund --silent typescript@5.9.3 @types/node@24.10.1 @types/web@0.0.200
+          cp third_party/inf512-v1/tsconfig.json "$D/"
+          cp -r third_party/inf512-v1/src "$D/src"
+          cd "$D" && ./node_modules/.bin/tsc -p .
       - name: inf512 backup encryption tests (KAT, round-trip, tamper, parity)
         run: node scripts/inf512-test.mjs
       - name: embedded INF512 payload matches third_party + helper
