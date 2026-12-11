@@ -27,7 +27,30 @@ jobs:
         run: |
           grep -q '^MAIL_BILLING=off$' scripts/setup.sh
           grep -q '^MAIL_WALLET=off$' scripts/setup.sh
-          ! grep -rEn '^(MAIL_SMTP_PASSWORD|ANTHROPIC_API_KEY|OMNIROUTE_API_KEY|AI_API_KEY|REVENUE_CID_PARTNER_KEY)=' --exclude-dir=.git .
+          ! grep -rEn '^(MAIL_SMTP_PASSWORD|ANTHROPIC_API_KEY|OMNIROUTE_API_KEY|AI_API_KEY|REVENUE_CID_PARTNER_KEY|INF512_MASTER_KEY=)' --exclude-dir=.git .
+  inf512:
+    # inf512-v1 at-rest encryption: vendored sources typecheck, tests pass, and
+    # the payload embedded in setup.sh is in sync with third_party + helper.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: vendored inf512-v1 sources typecheck (strict)
+        # deps go in a scratch dir so the vendored package.json stays untouched
+        run: |
+          D=$(mktemp -d)
+          echo '{"name":"tc","private":true,"type":"module"}' > "$D/package.json"
+          npm i --prefix "$D" --no-audit --no-fund --silent typescript@5.9.3 @types/node@24.10.1 @types/web@0.0.200
+          cp third_party/inf512-v1/tsconfig.json "$D/"
+          cp -r third_party/inf512-v1/src "$D/src"
+          cd "$D" && ./node_modules/.bin/tsc -p .
+      - name: inf512 backup encryption tests (KAT, round-trip, tamper, parity)
+        run: node scripts/inf512-test.mjs
+      - name: embedded INF512 payload matches third_party + helper
+        run: bash scripts/make-payload.sh --check
   live:
     # Checks the public site from GitHub's network (outside Russia). Manual only.
     if: github.event_name == 'workflow_dispatch'

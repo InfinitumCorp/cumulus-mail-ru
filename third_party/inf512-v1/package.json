@@ -1,0 +1,9 @@
+{
+  "name": "@infinitumcorp/crypto-vendored",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Byte-identical vendor of InfinitumCorp/infinitum-crypto@6d7b775 (inf512-v1). No dependencies; runs on stock Node >= 22.6 via --experimental-strip-types.",
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "src/index.ts"
+}
